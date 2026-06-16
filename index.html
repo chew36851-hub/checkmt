@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>青花瓷 · 非遗信息可视化（精简版）</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            background-color: #F6F4EF;
+            font-family: 'Inter', sans-serif;
+            color: #1E2A3A;
+            overflow-x: hidden;
+        }
+        :root {
+            --cobalt-deep: #0F2C59;
+            --cobalt-bright: #2A5F8F;
+            --gold-subtle: #C9A96E;
+            --paper-white: #FDFCF8;
+            --shadow-soft: 0 20px 35px -12px rgba(0,0,0,0.08);
+            --shadow-hover: 0 30px 45px -15px rgba(15,44,89,0.15);
+        }
+        .container { max-width: 1100px; margin:0 auto; padding:0 28px; }
+        /* Hero */
+        .hero {
+            min-height: 75vh;
+            display: flex;
+            align-items: center;
+            border-bottom: 1px solid rgba(42,95,143,0.12);
+            background: radial-gradient(ellipse at 70% 20%, rgba(15,44,89,0.02) 0%, transparent 70%);
+        }
+        .hero-content { max-width: 680px; animation: fadeUp 0.8s ease-out; }
+        .pre-title {
+            font-family: 'Playfair Display', serif;
+            font-weight: 400;
+            font-size: 0.9rem;
+            letter-spacing: 6px;
+            text-transform: uppercase;
+            color: var(--cobalt-bright);
+            margin-bottom: 1.2rem;
+            display: inline-block;
+            border-bottom: 2px solid var(--gold-subtle);
+            padding-bottom: 6px;
+        }
+        h1 {
+            font-family: 'Playfair Display', serif;
+            font-size: 4.2rem;
+            font-weight: 700;
+            line-height: 1.1;
+            color: var(--cobalt-deep);
+            margin-bottom: 1.2rem;
+        }
+        .hero-sub {
+            font-size: 1.1rem;
+            line-height: 1.6;
+            color: #3C4F62;
+            margin-bottom: 2rem;
+            max-width: 550px;
+        }
+        .hero-stats {
+            display: flex;
+            gap: 2.5rem;
+            flex-wrap: wrap;
+        }
+        .stat-number {
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--cobalt-deep);
+            font-family: 'Playfair Display', serif;
+        }
+        .stat-label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #6F7C8A;
+        }
+        /* 通用 */
+        section { padding: 70px 0; border-bottom: 1px solid rgba(15,44,89,0.06); }
+        .section-title {
+            font-family: 'Playfair Display', serif;
+            font-size: 2.2rem;
+            font-weight: 600;
+            color: var(--cobalt-deep);
+            margin-bottom: 0.5rem;
+        }
+        .section-sub {
+            color: #5A6E7E;
+            margin-bottom: 2.5rem;
+            border-left: 3px solid var(--gold-subtle);
+            padding-left: 18px;
+        }
+        .grid-2cols {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 36px;
+        }
+        .card-glass {
+            background: rgba(253,252,248,0.8);
+            backdrop-filter: blur(2px);
+            border-radius: 28px;
+            padding: 1.8rem 1.5rem;
+            box-shadow: var(--shadow-soft);
+            transition: all 0.3s ease;
+            border: 1px solid rgba(202,169,110,0.2);
+        }
+        .card-glass:hover { transform: translateY(-4px); box-shadow: var(--shadow-hover); }
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 600;
+            font-size: 1.2rem;
+            border-bottom: 1px dashed rgba(42,95,143,0.15);
+            padding-bottom: 0.6rem;
+            margin-bottom: 1.2rem;
+        }
+        .card-header i { font-size: 26px; color: var(--cobalt-bright); }
+        .chart-container { position: relative; width:100%; max-height: 200px; margin:0.5rem 0; }
+        canvas { max-height: 200px; width:100% !important; }
+        .insight-note { font-size: 0.7rem; text-align: center; color: #8F9EAD; margin-top: 10px; }
+        /* 时间轴 */
+        .timeline { display: flex; flex-direction: column; gap: 20px; }
+        .timeline-node {
+            display: flex; gap: 16px; align-items: flex-start;
+            cursor: pointer; padding: 6px 10px; border-radius: 40px;
+            transition: 0.2s;
+        }
+        .timeline-node:hover { background: rgba(42,95,143,0.04); transform: translateX(6px); }
+        .timeline-year {
+            min-width: 65px;
+            font-family: 'Playfair Display', serif;
+            font-size: 1.6rem;
+            font-weight: 700;
+            color: var(--cobalt-bright);
+        }
+        .timeline-info h4 { font-size: 1.1rem; font-weight: 600; }
+        .timeline-info p { font-size: 0.85rem; color: #4F5F6E; }
+        /* 纹样卡片精简 */
+        .motif-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 24px;
+            margin-top: 10px;
+        }
+        .motif-card {
+            background: var(--paper-white);
+            border-radius: 24px;
+            padding: 1.2rem 0.8rem;
+            text-align: center;
+            cursor: pointer;
+            transition: 0.3s;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.02);
+            border: 1px solid rgba(0,0,0,0.03);
+        }
+        .motif-card:hover { transform: translateY(-6px); box-shadow: var(--shadow-hover); }
+        .motif-icon { font-size: 2.8rem; color: var(--cobalt-deep); margin-bottom: 6px; }
+        .motif-info h4 { font-weight: 600; font-size: 1rem; }
+        .motif-info p { font-size: 0.75rem; color: #7C8B9A; }
+        /* 工序 */
+        .steps-container {
+            display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0 16px;
+        }
+        .step {
+            flex: 1; min-width: 100px; background: white; border-radius: 40px;
+            padding: 14px 10px; text-align: center; cursor: pointer;
+            border: 1px solid rgba(42,95,143,0.1);
+            transition: 0.2s;
+        }
+        .step.active-step { background: var(--cobalt-deep); color: white; }
+        .step.active-step .step-number, .step.active-step .step-title { color: white; }
+        .step-number { font-size: 1.4rem; font-weight: 700; font-family: 'Playfair Display', serif; color: var(--cobalt-bright); }
+        .step-title { font-weight: 600; font-size: 0.9rem; }
+        .step-detail-panel {
+            background: #F1EFEA; border-radius: 20px; padding: 18px 22px;
+            border-left: 4px solid var(--gold-subtle);
+        }
+        footer { text-align: center; padding: 32px 0; color: #8F9EAD; font-size: 0.75rem; }
+        @keyframes fadeUp { from { opacity:0; transform:translateY(30px); } to { opacity:1; transform:translateY(0); } }
+        .fade-up { opacity:0; transform:translateY(25px); transition: all 0.6s ease; }
+        .fade-up.visible { opacity:1; transform:translateY(0); }
+        @media (max-width: 760px) {
+            .grid-2cols { grid-template-columns: 1fr; gap: 24px; }
+            h1 { font-size: 2.8rem; }
+            .hero { min-height: 60vh; }
+        }
+    </style>
+</head>
+<body>
+<div class="hero">
+    <div class="container">
+        <div class="hero-content">
+            <div class="pre-title">非物质文化遗产 · 中国之美</div>
+            <h1>青花瓷<br>蓝白流韵</h1>
+            <p class="hero-sub">白釉青花一火成，花从釉里透分明。千年窑火，凝练为数据与美学交织的画卷。</p>
+            <div class="hero-stats">
+                <div><span class="stat-number">1300+</span><div class="stat-label">年传承</div></div>
+                <div><span class="stat-number">25+</span><div class="stat-label">经典纹样</div></div>
+                <div><span class="stat-number">72</span><div class="stat-label">道工序</div></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+    <!-- 历史 + 纹样占比 -->
+    <section>
+        <div class="grid-2cols">
+            <div class="card-glass fade-up">
+                <div class="card-header"><i class="fas fa-history"></i> 历史文脉</div>
+                <div class="timeline">
+                    <div class="timeline-node"><div class="timeline-year">元代</div><div class="timeline-info"><h4>浮梁瓷局 · 成熟青花</h4><p>进口苏麻离青，浓翠发色，开后世典范。</p></div></div>
+                    <div class="timeline-node"><div class="timeline-year">明代</div><div class="timeline-info"><h4>永宣盛世 · 宝石蓝</h4><p>郑和下西洋带来上等青料，官窑极盛。</p></div></div>
+                    <div class="timeline-node"><div class="timeline-year">清代</div><div class="timeline-info"><h4>康熙翠蓝 · 技法巅峰</h4><p>分水皴法，青花五彩，中西融合。</p></div></div>
+                    <div class="timeline-node"><div class="timeline-year">当代</div><div class="timeline-info"><h4>非遗传承 · 世界符号</h4><p>景德镇制瓷技艺列入国家级非遗。</p></div></div>
+                </div>
+            </div>
+            <div class="card-glass fade-up">
+                <div class="card-header"><i class="fas fa-chart-pie"></i> 经典纹样占比</div>
+                <div class="chart-container"><canvas id="motifDonut" width="400" height="400"></canvas></div>
+                <div class="insight-note">基于故宫 & 大英博物馆馆藏统计</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 艺术趋势折线图（单图） -->
+    <section>
+        <h2 class="section-title fade-up">📈 青花艺术影响力指数</h2>
+        <div class="section-sub fade-up">综合考古、拍卖、美学评价，元代为基准100</div>
+        <div class="card-glass fade-up" style="max-width: 800px; margin:0 auto;">
+            <div class="chart-container" style="max-height: 220px;"><canvas id="artTrend" style="height:200px; width:100%;"></canvas></div>
+            <div class="insight-note">清代达到峰值，现代在传承中焕发新生</div>
+        </div>
+    </section>
+
+    <!-- 经典纹样图库（精简至4个） -->
+    <section>
+        <h2 class="section-title fade-up">🏺 经典纹样 · 青花魂脉</h2>
+        <div class="section-sub fade-up">每一笔钴蓝都是东方叙事</div>
+        <div class="motif-grid fade-up" id="motifGrid"></div>
+    </section>
+
+    <!-- 工序互动（精简至4步） -->
+    <section>
+        <h2 class="section-title fade-up">⚒️ 匠心工序</h2>
+        <div class="section-sub fade-up">指尖与泥土的对话，窑火与钴料的涅槃</div>
+        <div class="steps-container fade-up" id="stepsContainer"></div>
+        <div class="step-detail-panel fade-up" id="stepDetailPanel">
+            <i class="fas fa-hand-sparkles" style="color: var(--gold-subtle); margin-right: 10px;"></i>
+            <span id="stepDetailText">点击工序，了解制作精髓</span>
+        </div>
+    </section>
+</div>
+
+<footer>
+    <div class="container">
+        <p>© 中国非物质文化遗产 · 青花瓷信息可视化 | 数据综合自景德镇陶瓷考古研究所、故宫博物院</p>
+    </div>
+</footer>
+
+<script>
+    (function() {
+        // ---- 纹样环形图 ----
+        const ctxDonut = document.getElementById('motifDonut').getContext('2d');
+        new Chart(ctxDonut, {
+            type: 'doughnut',
+            data: {
+                labels: ['植物纹', '动物纹', '人物故事', '吉祥文字'],
+                datasets: [{
+                    data: [42, 28, 15, 15],
+                    backgroundColor: ['#2A5F8F', '#1D4A6E', '#5E8A9F', '#C9A96E'],
+                    borderWidth: 0,
+                    cutout: '60%'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: {
+                    legend: { position: 'bottom', labels: { font: { size: 10, family: 'Inter' } } }
+                }
+            }
+        });
+
+        // ---- 艺术趋势折线图 ----
+        const artCtx = document.getElementById('artTrend').getContext('2d');
+        new Chart(artCtx, {
+            type: 'line',
+            data: {
+                labels: ['元代', '明代', '清代', '现代'],
+                datasets: [{
+                    label: '影响力指数',
+                    data: [100, 165, 210, 195],
+                    borderColor: '#0F2C59',
+                    backgroundColor: 'rgba(15,44,89,0.05)',
+                    tension: 0.3,
+                    fill: true,
+                    pointBackgroundColor: '#C9A96E',
+                    pointRadius: 5
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: { tooltip: { callbacks: { label: (ctx) => `指数: ${ctx.raw}` } } },
+                scales: { y: { beginAtZero: true, grid: { color: '#E2DED5' } } }
+            }
+        });
+
+        // ---- 纹样卡片 (4个) ----
+        const motifs = [
+            { icon: 'fa-dragon', name: '云龙纹', desc: '五爪龙腾云驾雾', detail: '元代始见，明清官窑核心纹样。' },
+            { icon: 'fa-feather-pointed', name: '缠枝莲', desc: '连绵不绝，生生不息', detail: '象征清廉与吉祥永续。' },
+            { icon: 'fa-crown', name: '宝相花', desc: '佛教圣花，端庄华美', detail: '融合莲花与牡丹，雍容华贵。' },
+            { icon: 'fa-leaf', name: '岁寒三友', desc: '松竹梅高洁品格', detail: '文人雅士钟爱，清雅脱俗。' }
+        ];
+        const grid = document.getElementById('motifGrid');
+        motifs.forEach(m => {
+            const card = document.createElement('div');
+            card.className = 'motif-card';
+            card.innerHTML = `<div class="motif-icon"><i class="fas ${m.icon}"></i></div><div class="motif-info"><h4>${m.name}</h4><p>${m.desc}</p></div>`;
+            card.addEventListener('click', () => {
+                const toast = document.createElement('div');
+                toast.innerText = `✨ ${m.name} · ${m.detail}`;
+                toast.style.cssText = 'position:fixed; bottom:30px; left:50%; transform:translateX(-50%); background:#0F2C59; color:white; padding:10px 22px; border-radius:40px; font-size:0.85rem; z-index:999; border-left:4px solid #C9A96E; backdrop-filter:blur(4px);';
+                document.body.appendChild(toast);
+                setTimeout(() => toast.remove(), 2200);
+            });
+            grid.appendChild(card);
+        });
+
+        // ---- 工序 (精简至4步) ----
+        const stepsData = [
+            { title: '揉泥拉坯', desc: '手工揉练，轮盘成型', detail: '决定器形神韵，七十二道之始。' },
+            { title: '青花绘画', desc: '钴料绘制，水墨韵味', detail: '使用苏麻离青或平等青，笔触行云流水。' },
+            { title: '施釉', desc: '浸釉吹釉，透明层覆', detail: '釉面滋润平整，烧成后发色如宝石。' },
+            { title: '窑火涅槃', desc: '1300℃还原焰', detail: '一窑千变，呈现白地蓝花的永恒之美。' }
+        ];
+        const stepsContainer = document.getElementById('stepsContainer');
+        const stepDetailSpan = document.getElementById('stepDetailText');
+        let activeStep = 1;
+        function renderSteps() {
+            stepsContainer.innerHTML = '';
+            stepsData.forEach((step, idx) => {
+                const div = document.createElement('div');
+                div.className = `step ${activeStep === idx ? 'active-step' : ''}`;
+                div.innerHTML = `<div class="step-number">0${idx+1}</div><div class="step-title">${step.title}</div>`;
+                div.addEventListener('click', () => { activeStep = idx; renderSteps(); stepDetailSpan.innerHTML = `<strong>${step.title}</strong> — ${step.detail}`; });
+                stepsContainer.appendChild(div);
+            });
+            stepDetailSpan.innerHTML = `<strong>${stepsData[activeStep].title}</strong> — ${stepsData[activeStep].detail}`;
+        }
+        renderSteps();
+
+        // 时间轴点击互动（简单提示）
+        document.querySelectorAll('.timeline-node').forEach(node => {
+            node.addEventListener('click', () => {
+                const year = node.querySelector('.timeline-year')?.innerText;
+                const info = node.querySelector('.timeline-info h4')?.innerText;
+                const toast = document.createElement('div');
+                toast.innerText = `📜 ${year} · ${info}`;
+                toast.style.cssText = 'position:fixed; bottom:30px; left:50%; transform:translateX(-50%); background:rgba(15,44,89,0.95); color:white; padding:8px 20px; border-radius:40px; font-size:0.8rem; z-index:999; border-left:3px solid #C9A96E;';
+                document.body.appendChild(toast);
+                setTimeout(() => toast.remove(), 2000);
+            });
+        });
+
+        // 滚动淡入
+        const fadeEls = document.querySelectorAll('.fade-up');
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(e => { if(e.isIntersecting) { e.target.classList.add('visible'); observer.unobserve(e.target); } });
+        }, { threshold: 0.15 });
+        fadeEls.forEach(el => observer.observe(el));
+        setTimeout(() => { fadeEls.forEach(el => { if(el.getBoundingClientRect().top < window.innerHeight-80) el.classList.add('visible'); }); }, 150);
+    })();
+</script>
+</body>
+</html>[build]
+  publish = "."
+  command = "echo 'Static site, no build needed'"
